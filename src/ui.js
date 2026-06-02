@@ -2,7 +2,7 @@ import { InventoryDB } from './db.js';
 
 // Central State for UI
 let currentTab = 'dashboard';
-let currentRole = 'store_manager';
+let currentRole = 'admin';
 let searchQueries = {
   inventory: '',
   requests: ''
@@ -13,11 +13,8 @@ let filterStatus = 'All';
 // Map role value to display details
 const ROLE_DETAILS = {
   super_admin: { name: 'Super Admin', alias: 'SA', icon: 'shield-alert', displayName: 'Administrator' },
-  store_manager: { name: 'Store Manager', alias: 'SM', icon: 'key', displayName: 'Murthy G.' },
-  faculty_approver: { name: 'Faculty Approver', alias: 'FA', icon: 'check-square', displayName: 'Prof. Anirudh' },
-  department_coordinator: { name: 'Dept Coordinator', alias: 'DC', icon: 'school', displayName: 'Dr. Ramesh (CSE)' },
-  student_rep: { name: 'Student Club Rep', alias: 'SR', icon: 'graduation-cap', displayName: 'Kiara Sen (Photography)' },
-  management_viewer: { name: 'Management Viewer', alias: 'MV', icon: 'eye', displayName: 'Dean Subbarao' }
+  admin: { name: 'Admin', alias: 'AD', icon: 'shield-check', displayName: 'Store Manager' },
+  requester: { name: 'Requester', alias: 'RQ', icon: 'clipboard-list', displayName: 'Dept. Requester' }
 };
 
 export class InventoryUI {
@@ -469,7 +466,7 @@ export class InventoryUI {
           </select>
 
           <!-- Add Item Button based on roles -->
-          ${(currentRole === 'super_admin' || currentRole === 'store_manager') ? `
+          ${(currentRole === 'super_admin' || currentRole === 'admin') ? `
             <button class="btn btn-primary" id="inv-add-item-btn">
               <i data-lucide="plus-circle"></i> Add Item
             </button>
@@ -527,8 +524,8 @@ export class InventoryUI {
                         <i data-lucide="qr-code" style="width:14px; height:14px;"></i>
                       </button>
 
-                      <!-- Manager Specific actions -->
-                      ${(currentRole === 'super_admin' || currentRole === 'store_manager') ? `
+                      <!-- Admin Specific actions -->
+                      ${(currentRole === 'super_admin' || currentRole === 'admin') ? `
                         <button class="btn btn-secondary btn-sm" onclick="window.UIObj.openEditItemModal('${item.id}')" title="Edit Item Details">
                           <i data-lucide="edit-3" style="width:14px; height:14px;"></i>
                         </button>
@@ -603,7 +600,7 @@ export class InventoryUI {
     container.innerHTML = `
       <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:24px;">
         <p style="color:var(--text-secondary)">Total locations mapped: <strong>${locations.length}</strong></p>
-        ${(currentRole === 'super_admin' || currentRole === 'store_manager') ? `
+        ${(currentRole === 'super_admin' || currentRole === 'admin') ? `
           <button class="btn btn-primary" id="loc-add-btn">
             <i data-lucide="plus-circle"></i> Create Location
           </button>
@@ -670,8 +667,8 @@ export class InventoryUI {
       <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:24px; flex-wrap:wrap; gap:16px;">
         <p style="color:var(--text-secondary)">Manage pending indents and material dispatches.</p>
         
-        <!-- Only student representatives and coordinators can raise requests -->
-        ${(currentRole === 'student_rep' || currentRole === 'department_coordinator' || currentRole === 'faculty_approver' || currentRole === 'super_admin') ? `
+        <!-- Only requesters and admins can raise requests -->
+        ${(currentRole === 'requester' || currentRole === 'admin' || currentRole === 'super_admin') ? `
           <button class="btn btn-primary" id="req-raise-btn">
             <i data-lucide="plus-circle"></i> Raise New Request
           </button>
@@ -697,30 +694,41 @@ export class InventoryUI {
             ${requests.map(req => {
               let statusBadge = '';
               if (req.status === 'Pending') statusBadge = '<span class="badge badge-warning">Pending</span>';
-              else if (req.status === 'Approved') statusBadge = '<span class="badge badge-info">Approved</span>';
+              else if (req.status === 'Admin Approved') statusBadge = '<span class="badge" style="background:rgba(37,99,235,0.12);color:#2563eb;font-size:0.75rem;font-weight:600;padding:4px 10px;border-radius:50px;">Admin Approved</span>';
+              else if (req.status === 'Approved') statusBadge = '<span class="badge badge-info">Final Approved</span>';
               else if (req.status === 'Issued') statusBadge = '<span class="badge badge-success">Issued</span>';
               else if (req.status === 'Returned') statusBadge = '<span class="badge badge-success" style="background-color:rgba(16, 185, 129, 0.15)">Returned</span>';
               else if (req.status === 'Rejected') statusBadge = '<span class="badge badge-danger">Rejected</span>';
 
-              // Show actions based on roles
-              let actionHtml = `<span style="font-size: 0.8rem; color: var(--text-muted);">None</span>`;
-              
-              const isApprover = (currentRole === 'faculty_approver' || currentRole === 'super_admin');
-              const isStoreManager = (currentRole === 'store_manager' || currentRole === 'super_admin');
+              // Two-level approval action logic
+              let actionHtml = `<span style="font-size: 0.8rem; color: var(--text-muted);">—</span>`;
 
-              if (req.status === 'Pending' && isApprover) {
+              // Level 1: Admin approves Pending requests
+              if (req.status === 'Pending' && currentRole === 'admin') {
                 actionHtml = `
-                  <button class="btn btn-success btn-sm" onclick="window.UIObj.handleApproveRequest('${req.id}', 'Approved')">Approve</button>
+                  <button class="btn btn-success btn-sm" onclick="window.UIObj.handleApproveRequest('${req.id}', 'Admin Approved', 'Level 1 — Admin Approval')">Approve</button>
                   <button class="btn btn-danger btn-sm" onclick="window.UIObj.handleRejectRequest('${req.id}')">Reject</button>
                 `;
-              } else if (req.status === 'Approved' && isStoreManager) {
+              // Super Admin sees Pending but cannot act on it (Admin must go first)
+              } else if (req.status === 'Pending' && currentRole === 'super_admin') {
+                actionHtml = `<span style="font-size:0.8rem;color:var(--text-muted);">Awaiting Admin</span>`;
+              // Level 2: Super Admin gives final approval
+              } else if (req.status === 'Admin Approved' && currentRole === 'super_admin') {
+                actionHtml = `
+                  <button class="btn btn-success btn-sm" onclick="window.UIObj.handleApproveRequest('${req.id}', 'Approved', 'Level 2 — Super Admin Final Approval')">Final Approve</button>
+                  <button class="btn btn-danger btn-sm" onclick="window.UIObj.handleRejectRequest('${req.id}')">Reject</button>
+                `;
+              } else if (req.status === 'Admin Approved' && currentRole === 'admin') {
+                actionHtml = `<span style="font-size:0.8rem;color:var(--text-muted);">Awaiting Super Admin</span>`;
+              // Issue stock after both approvals
+              } else if (req.status === 'Approved' && (currentRole === 'admin' || currentRole === 'super_admin')) {
                 actionHtml = `
                   <button class="btn btn-primary btn-sm" onclick="window.UIObj.handleIssueRequest('${req.id}')">
                     <i data-lucide="send" style="width:12px; height:12px; margin-right:4px;"></i>Issue Stock
                   </button>
                 `;
-              } else if (req.status === 'Issued' && isStoreManager) {
-                // Return action only applies to Reusable and Fixed Asset types
+              // Receive return after stock is issued
+              } else if (req.status === 'Issued' && (currentRole === 'admin' || currentRole === 'super_admin')) {
                 const targetItem = items.find(i => i.id === req.itemId);
                 if (targetItem && (targetItem.type === 'Reusable' || targetItem.type === 'Fixed Asset')) {
                   actionHtml = `
@@ -1642,9 +1650,9 @@ export class InventoryUI {
         const reqs = InventoryDB.getRequests();
         const activeReq = reqs.find(r => r.id === code);
         if (activeReq) {
-          if (activeReq.status === 'Approved' && (currentRole === 'store_manager' || currentRole === 'super_admin')) {
+          if (activeReq.status === 'Approved' && (currentRole === 'admin' || currentRole === 'super_admin')) {
             setTimeout(() => this.handleIssueRequest(code), 300);
-          } else if (activeReq.status === 'Issued' && (currentRole === 'store_manager' || currentRole === 'super_admin')) {
+          } else if (activeReq.status === 'Issued' && (currentRole === 'admin' || currentRole === 'super_admin')) {
             setTimeout(() => this.handleReturnRequest(code), 300);
           }
         }
@@ -1654,32 +1662,37 @@ export class InventoryUI {
 
   // --- REQUEST TRANSACTIONS STATE ACTIONS ---
   
-  static handleApproveRequest(reqId, status) {
+  static handleApproveRequest(reqId, targetStatus, levelLabel) {
     const requests = InventoryDB.getRequests();
     const req = requests.find(r => r.id === reqId);
     if (!req) return;
+
+    const isLevel2 = targetStatus === 'Approved';
+    const modalTitle = levelLabel || 'Approve Request';
+    const btnLabel = isLevel2 ? 'Final Approve' : 'Approve';
 
     const bodyHtml = `
       <form id="approve-request-form">
         <div style="background-color: var(--bg-tertiary); padding: 14px; border-radius: var(--border-radius-md); margin-bottom: 20px;">
           <p style="font-size:0.9rem; margin-bottom:4px;"><strong>Item:</strong> ${req.itemName}</p>
           <p style="font-size:0.9rem; margin-bottom:4px;"><strong>Requested Qty:</strong> ${req.quantity}</p>
-          <p style="font-size:0.9rem;"><strong>Requested By:</strong> ${req.requestedBy}</p>
+          <p style="font-size:0.9rem; margin-bottom:${isLevel2 ? '10px' : '0'};"><strong>Requested By:</strong> ${req.requestedBy}</p>
+          ${isLevel2 ? `<p style="font-size:0.85rem; margin-top:10px; padding: 8px 10px; background:rgba(37,99,235,0.08); border-left:3px solid #2563eb; border-radius:4px;"><i data-lucide="message-square" style="width:12px;height:12px;vertical-align:middle;margin-right:4px;"></i><strong>Admin comments:</strong> ${req.approverComments || 'No comments provided'}</p>` : ''}
         </div>
 
         <div class="form-group">
-          <label for="approve-comments">Approver Comments / Remarks *</label>
-          <textarea class="form-control" id="approve-comments" placeholder="Specify approval reasoning or conditions." required></textarea>
+          <label for="approve-comments">${isLevel2 ? 'Super Admin' : 'Admin'} Remarks *</label>
+          <textarea class="form-control" id="approve-comments" placeholder="${isLevel2 ? 'Provide final approval notes or conditions.' : 'Specify approval reasoning or conditions.'}" required></textarea>
         </div>
       </form>
     `;
 
     const footerHtml = `
       <button class="btn btn-secondary" onclick="window.UIObj.closeModal()">Cancel</button>
-      <button class="btn btn-success" id="approve-submit-btn">Approve Request</button>
+      <button class="btn btn-success" id="approve-submit-btn">${btnLabel}</button>
     `;
 
-    this.openModal(`Approve request ${reqId}`, bodyHtml, footerHtml);
+    this.openModal(modalTitle, bodyHtml, footerHtml);
 
     document.getElementById('approve-submit-btn').addEventListener('click', () => {
       const commEl = document.getElementById('approve-comments');
@@ -1689,10 +1702,13 @@ export class InventoryUI {
       }
       
       const userObj = this.getActiveUser();
-      InventoryDB.updateRequestStatus(reqId, 'Approved', commEl.value.trim(), userObj.name, userObj.role);
+      InventoryDB.updateRequestStatus(reqId, targetStatus, commEl.value.trim(), userObj.name, userObj.role);
       this.closeModal();
       this.render();
-      this.showToast(`Request ${reqId} has been Approved successfully.`, "success");
+      const msg = isLevel2
+        ? `Request ${reqId} has been Final Approved — ready to issue stock.`
+        : `Request ${reqId} approved by Admin. Awaiting Super Admin sign-off.`;
+      this.showToast(msg, 'success');
     });
   }
 

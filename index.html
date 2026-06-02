@@ -1,0 +1,253 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>College Inventory Management Portal</title>
+    
+    <!-- Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+    
+    <!-- Lucide Icons CDN -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+  </head>
+  <body class="logged-out">
+    <!-- Login Screen -->
+    <div id="login-screen" class="login-screen">
+      <div class="login-box">
+        <div class="login-header">
+          <div class="login-logo-row">
+            <div class="login-logo-brand">
+              <i data-lucide="layers"></i>
+            </div>
+            <span class="brand-name-text">Transcend</span>
+          </div>
+          <h2>Campus Inventory Portal</h2>
+          <p>Choose your access level to continue</p>
+        </div>
+        
+        <div class="login-roles-list">
+          <button class="role-login-card" data-role="super_admin">
+            <div class="role-card-icon-box sa-color">
+              <i data-lucide="shield-alert"></i>
+            </div>
+            <div class="role-card-info">
+              <h4>Super Admin</h4>
+              <p>Full control, backups & audits</p>
+            </div>
+            <div class="role-card-arrow">
+              <i data-lucide="arrow-right"></i>
+            </div>
+          </button>
+
+          <button class="role-login-card" data-role="store_manager">
+            <div class="role-card-icon-box sm-color">
+              <i data-lucide="key"></i>
+            </div>
+            <div class="role-card-info">
+              <h4>Store Manager</h4>
+              <p>Stock dispatches & warehouse tracking</p>
+            </div>
+            <div class="role-card-arrow">
+              <i data-lucide="arrow-right"></i>
+            </div>
+          </button>
+
+          <button class="role-login-card" data-role="faculty_approver">
+            <div class="role-card-icon-box fa-color">
+              <i data-lucide="check-square"></i>
+            </div>
+            <div class="role-card-info">
+              <h4>Faculty Approver</h4>
+              <p>Review & approve department indents</p>
+            </div>
+            <div class="role-card-arrow">
+              <i data-lucide="arrow-right"></i>
+            </div>
+          </button>
+
+          <button class="role-login-card" data-role="department_coordinator">
+            <div class="role-card-icon-box dc-color">
+              <i data-lucide="school"></i>
+            </div>
+            <div class="role-card-info">
+              <h4>Dept Coordinator</h4>
+              <p>Request stock & department logs</p>
+            </div>
+            <div class="role-card-arrow">
+              <i data-lucide="arrow-right"></i>
+            </div>
+          </button>
+
+          <button class="role-login-card" data-role="student_rep">
+            <div class="role-card-icon-box sr-color">
+              <i data-lucide="graduation-cap"></i>
+            </div>
+            <div class="role-card-info">
+              <h4>Student Club Rep</h4>
+              <p>Borrow sports & club assets</p>
+            </div>
+            <div class="role-card-arrow">
+              <i data-lucide="arrow-right"></i>
+            </div>
+          </button>
+
+          <button class="role-login-card" data-role="management_viewer">
+            <div class="role-card-icon-box mv-color">
+              <i data-lucide="eye"></i>
+            </div>
+            <div class="role-card-info">
+              <h4>Management Viewer</h4>
+              <p>Audit reports & inventory logs viewer</p>
+            </div>
+            <div class="role-card-arrow">
+              <i data-lucide="arrow-right"></i>
+            </div>
+          </button>
+        </div>
+        
+        <div class="login-footer">
+          <p>TRANSCEND IDENTITY SERVICES © 2026</p>
+        </div>
+      </div>
+    </div>
+
+    <!-- Main Shell -->
+    <div class="app-layout">
+      
+      <!-- Mobile Sidebar Toggle Overlay -->
+      <div id="mobile-overlay" class="mobile-overlay"></div>
+      
+      <!-- Sidebar Navigation -->
+      <aside class="app-sidebar" id="app-sidebar">
+        <div class="sidebar-brand">
+          <div class="brand-logo">
+            <i data-lucide="layers" class="brand-icon"></i>
+          </div>
+          <div class="brand-text">
+            <h2>Transcend</h2>
+            <span>Inventory Portal</span>
+          </div>
+        </div>
+        
+        <nav class="sidebar-nav">
+          <ul>
+            <li>
+              <button class="nav-item active" data-tab="dashboard">
+                <i data-lucide="layout-dashboard"></i>
+                <span>Dashboard</span>
+              </button>
+            </li>
+            <li>
+              <button class="nav-item" data-tab="inventory">
+                <i data-lucide="archive"></i>
+                <span>Item Master</span>
+              </button>
+            </li>
+            <li>
+              <button class="nav-item" data-tab="locations">
+                <i data-lucide="map-pin"></i>
+                <span>Locations</span>
+              </button>
+            </li>
+            <li>
+              <button class="nav-item" data-tab="requests">
+                <i data-lucide="clipboard-list"></i>
+                <span>Request Hub</span>
+                <span class="badge badge-warning" id="nav-pending-count" style="display:none">0</span>
+              </button>
+            </li>
+
+            <li>
+              <button class="nav-item" data-tab="logs">
+                <i data-lucide="history"></i>
+                <span>Audit Logs</span>
+              </button>
+            </li>
+          </ul>
+        </nav>
+        
+        <div class="sidebar-footer">
+          <div class="system-status">
+            <span class="status-indicator online"></span>
+            <div class="status-details">
+              <p>System Live</p>
+              <span>Mock DB Sync</span>
+            </div>
+          </div>
+        </div>
+      </aside>
+
+      <!-- Main Contents Container -->
+      <div class="main-container">
+        
+        <!-- Header Bar -->
+        <header class="app-header">
+          <div class="header-left">
+            <button class="mobile-toggle" id="mobile-toggle-btn" aria-label="Toggle Navigation">
+              <i data-lucide="menu"></i>
+            </button>
+            <div class="page-title-area">
+              <h1 id="page-title">Dashboard</h1>
+              <p id="page-subtitle">College Storage Control and Analytics</p>
+            </div>
+          </div>
+          
+          <div class="header-right">
+            <!-- Scan Barcode Simulator Button -->
+            <button class="btn btn-secondary btn-icon-only" id="header-scan-btn" title="Simulate Barcode Scan">
+              <i data-lucide="qr-code"></i>
+            </button>
+            
+            <div class="user-profile-badge">
+              <div class="avatar-ring">
+                <span id="user-initials">SM</span>
+              </div>
+              <div class="profile-info">
+                <p id="user-display-name">Murthy G.</p>
+                <span id="user-display-role">Store Manager</span>
+              </div>
+            </div>
+
+            <!-- Sign Out Button -->
+            <button class="btn btn-secondary btn-icon-only" id="header-logout-btn" title="Sign Out of Session">
+              <i data-lucide="log-out"></i>
+            </button>
+          </div>
+        </header>
+
+        <!-- Dynamic Main Workspace Grid -->
+        <main class="workspace-content" id="workspace-content">
+          <!-- Dynamic panels loaded here -->
+        </main>
+        
+        <!-- Footer -->
+        <footer class="app-footer">
+          <p>© 2026 Transcend Group of Institutions. Centralized Storage Management Platform.</p>
+          <div class="footer-links">
+            <span class="v-tag">v2.1.0-Vite</span>
+          </div>
+        </footer>
+
+      </div>
+    </div>
+
+    <!-- ================= MODALS & OVERLAYS ================= -->
+    
+    <!-- Toast Notifications Toast Area -->
+    <div id="toast-container" class="toast-container"></div>
+
+    <!-- Modal Base Container -->
+    <div id="modal-overlay" class="modal-overlay">
+      <div class="modal-box" id="modal-box">
+        <!-- Content will be injected dynamically -->
+      </div>
+    </div>
+
+    <!-- Main JS Orchestrator -->
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>

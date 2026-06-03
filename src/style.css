@@ -1954,3 +1954,129 @@ body.logged-in .app-layout {
 body.logged-in .login-screen {
   display: none !important;
 }
+
+/* --- VENDORS PORTAL PREMIUM STYLING --- */
+
+.vendor-item-selection-card {
+  transition: all var(--transition-fast);
+  border: 1px solid var(--border-color);
+}
+
+.vendor-item-selection-card:hover {
+  transform: translateY(-2px);
+  box-shadow: var(--shadow-sm);
+  border-color: var(--accent-color);
+}
+
+.vendor-item-scroll::-webkit-scrollbar {
+  width: 6px;
+}
+
+.vendor-item-scroll::-webkit-scrollbar-track {
+  background: var(--bg-secondary);
+  border-radius: 4px;
+}
+
+.vendor-item-scroll::-webkit-scrollbar-thumb {
+  background: var(--border-color);
+  border-radius: 4px;
+}
+
+.vendor-item-scroll::-webkit-scrollbar-thumb:hover {
+  background: var(--text-muted);
+}
+
+/* Competitive Bidding Ranking Rows */
+.table-premium tr.rank-gold {
+  background: linear-gradient(90deg, rgba(254, 243, 199, 0.25) 0%, rgba(255, 255, 255, 0) 100%);
+  border-left: 4px solid #fbbf24 !important;
+}
+
+.dark-theme .table-premium tr.rank-gold {
+  background: linear-gradient(90deg, rgba(251, 191, 36, 0.1) 0%, rgba(15, 23, 42, 0) 100%);
+  border-left: 4px solid #fbbf24 !important;
+}
+
+.table-premium tr.rank-silver {
+  background: linear-gradient(90deg, rgba(241, 245, 249, 0.3) 0%, rgba(255, 255, 255, 0) 100%);
+  border-left: 4px solid #94a3b8 !important;
+}
+
+.dark-theme .table-premium tr.rank-silver {
+  background: linear-gradient(90deg, rgba(148, 163, 184, 0.08) 0%, rgba(15, 23, 42, 0) 100%);
+  border-left: 4px solid #94a3b8 !important;
+}
+
+.table-premium tr.rank-bronze {
+  background: linear-gradient(90deg, rgba(255, 237, 213, 0.25) 0%, rgba(255, 255, 255, 0) 100%);
+  border-left: 4px solid #ea580c !important;
+}
+
+.dark-theme .table-premium tr.rank-bronze {
+  background: linear-gradient(90deg, rgba(234, 88, 12, 0.08) 0%, rgba(15, 23, 42, 0) 100%);
+  border-left: 4px solid #ea580c !important;
+}
+
+/* Row Hover states */
+.table-premium tr.rank-gold:hover {
+  background: linear-gradient(90deg, rgba(254, 243, 199, 0.4) 0%, rgba(254, 243, 199, 0.05) 100%) !important;
+}
+.table-premium tr.rank-silver:hover {
+  background: linear-gradient(90deg, rgba(241, 245, 249, 0.5) 0%, rgba(241, 245, 249, 0.05) 100%) !important;
+}
+.table-premium tr.rank-bronze:hover {
+  background: linear-gradient(90deg, rgba(255, 237, 213, 0.4) 0%, rgba(255, 237, 213, 0.05) 100%) !important;
+}
+
+/* Directory Cards */
+.vendor-directory-card {
+  transition: all var(--transition-normal);
+  border: 1px solid var(--border-color);
+}
+
+.vendor-directory-card:hover {
+  transform: translateY(-4px);
+  box-shadow: var(--shadow-md);
+  border-color: var(--accent-color);
+}
+
+/* Responsive Split Layout adjustments */
+@media (max-width: 1024px) {
+  .vendor-split-layout {
+    grid-template-columns: 1fr !important;
+  }
+}
+
+/* Bidding Podium Premium Highlights */
+.podium-card {
+  transition: all var(--transition-fast);
+}
+
+.podium-card:hover {
+  transform: translateY(-4px);
+  box-shadow: var(--shadow-md) !important;
+}
+
+.podium-card.rank-card-1 {
+  background: linear-gradient(135deg, rgba(254, 243, 199, 0.25) 0%, rgba(254, 243, 199, 0.05) 100%) !important;
+}
+
+.podium-card.rank-card-2 {
+  background: linear-gradient(135deg, rgba(241, 245, 249, 0.3) 0%, rgba(241, 245, 249, 0.05) 100%) !important;
+}
+
+.podium-card.rank-card-3 {
+  background: linear-gradient(135deg, rgba(255, 237, 213, 0.25) 0%, rgba(255, 237, 213, 0.05) 100%) !important;
+}
+
+.dark-theme .podium-card.rank-card-1 {
+  background: linear-gradient(135deg, rgba(251, 191, 36, 0.1) 0%, rgba(15, 23, 42, 0.2) 100%) !important;
+}
+
+.dark-theme .podium-card.rank-card-2 {
+  background: linear-gradient(135deg, rgba(148, 163, 184, 0.08) 0%, rgba(15, 23, 42, 0.2) 100%) !important;
+}
+
+.dark-theme .podium-card.rank-card-3 {
+  background: linear-gradient(135deg, rgba(234, 88, 12, 0.08) 0%, rgba(15, 23, 42, 0.2) 100%) !important;
+}

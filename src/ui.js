@@ -9,6 +9,10 @@ let searchQueries = {
 };
 let filterCategory = 'All';
 let filterStatus = 'All';
+let vendorSearchQuery = '';
+let vendorFilterCategory = 'All';
+let selectedCompareItemId = ''; // ID of item currently selected for price comparison
+let vendorViewMode = 'pricing'; // 'pricing' or 'directory'
 
 // Map role value to display details
 const ROLE_DETAILS = {
@@ -164,6 +168,9 @@ export class InventoryUI {
       case 'inventory':
         this.renderInventory(contentArea);
         break;
+      case 'vendors':
+        this.renderVendors(contentArea);
+        break;
       case 'locations':
         this.renderLocations(contentArea);
         break;
@@ -185,6 +192,7 @@ export class InventoryUI {
     switch (tab) {
       case 'dashboard': return 'Central Storage Health Matrix and Consumption Analytics';
       case 'inventory': return 'Comprehensive Catalog Master, Stock Adjustments and Dispatches';
+      case 'vendors': return 'Vendor Registry, Supplier Competitive Pricing and Procurement Matching';
       case 'locations': return 'Storage Rooms, Shelves, Bins capacity mapping';
       case 'requests': return 'Inventory Indents, Borrowings & Approvals Dispatcher';
       case 'logs': return 'Read-Only System Activity Logs, Backups & Recovery';
@@ -390,13 +398,14 @@ export class InventoryUI {
           </div>
           <div class="low-stock-list" style="max-height: 250px; overflow-y: auto;">
             ${items.filter(i => i.quantity <= i.reorderLevel).map(item => `
-              <div class="low-stock-card">
+              <div class="low-stock-card" onclick="window.UIObj.handleGoToComparePrices('${item.id}')" style="cursor: pointer;" title="Compare vendor prices to restock">
                 <div class="low-stock-details">
                   <h4>${item.name}</h4>
-                  <p>Location: ${item.location}</p>
+                  <p>Location: ${item.location} | Click to Restock</p>
                 </div>
-                <div class="low-stock-badge-pill">
-                  ${item.quantity} Qty
+                <div class="low-stock-badge-pill" style="display: flex; align-items: center; gap: 4px;">
+                  <span>${item.quantity} Qty</span>
+                  <i data-lucide="trending-down" style="width: 14px; height: 14px;"></i>
                 </div>
               </div>
             `).join('') || `
@@ -524,6 +533,11 @@ export class InventoryUI {
                         <i data-lucide="qr-code" style="width:14px; height:14px;"></i>
                       </button>
 
+                      <!-- Compare Vendor Prices -->
+                      <button class="btn btn-secondary btn-sm" onclick="window.UIObj.handleGoToComparePrices('${item.id}')" title="Compare Vendor Prices">
+                        <i data-lucide="line-chart" style="width:14px; height:14px; color: var(--accent-color);"></i>
+                      </button>
+
                       <!-- Admin Specific actions -->
                       ${(currentRole === 'super_admin' || currentRole === 'admin') ? `
                         <button class="btn btn-secondary btn-sm" onclick="window.UIObj.openEditItemModal('${item.id}')" title="Edit Item Details">
@@ -536,7 +550,7 @@ export class InventoryUI {
                           <i data-lucide="frown" style="width:14px; height:14px;"></i>
                         </button>
                       ` : `
-                        <span style="font-size: 0.8rem; color: var(--text-muted);">Read-Only</span>
+                        <span style="font-size: 0.8rem; color: var(--text-muted);">Read-Only Actions</span>
                       `}
                     </div>
                   </td>
@@ -1842,6 +1856,892 @@ export class InventoryUI {
       this.closeModal();
       this.render();
       this.showToast(`Restocked returned items from request ${reqId} successfully.`, "success");
+    });
+  }
+
+  static handleGoToComparePrices(itemId) {
+    currentTab = 'vendors';
+    vendorViewMode = 'pricing';
+    selectedCompareItemId = itemId;
+    this.render();
+    
+    // Ensure navigation sidebar highlights correctly
+    document.querySelectorAll('.nav-item').forEach(btn => {
+      btn.classList.remove('active');
+      if (btn.getAttribute('data-tab') === 'vendors') {
+        btn.classList.add('active');
+      }
+    });
+  }
+
+  static renderVendors(container) {
+    const items = InventoryDB.getItems();
+    const vendors = InventoryDB.getVendors();
+    const pricing = InventoryDB.getVendorPricing();
+
+    container.innerHTML = `
+      <div class="vendors-portal-header" style="margin-bottom: 24px; display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid var(--border-color); padding-bottom: 12px; flex-wrap: wrap; gap: 16px;">
+        <div style="display: flex; gap: 12px;">
+          <button class="btn btn-secondary ${vendorViewMode === 'pricing' ? 'btn-primary' : ''}" id="btn-toggle-pricing-view">
+            <i data-lucide="line-chart" style="width: 16px; height: 16px; margin-right: 4px; display: inline-block; vertical-align: middle;"></i> Competitive Price Matrix
+          </button>
+          <button class="btn btn-secondary ${vendorViewMode === 'directory' ? 'btn-primary' : ''}" id="btn-toggle-directory-view">
+            <i data-lucide="users" style="width: 16px; height: 16px; margin-right: 4px; display: inline-block; vertical-align: middle;"></i> Vendor Registry
+          </button>
+        </div>
+        <div>
+          ${(currentRole === 'super_admin' || currentRole === 'admin') ? `
+            <button class="btn btn-primary" id="btn-register-vendor-trigger">
+              <i data-lucide="plus-circle" style="width: 16px; height: 16px; margin-right: 4px; display: inline-block; vertical-align: middle;"></i> Register Vendor
+            </button>
+          ` : ''}
+        </div>
+      </div>
+
+      <div id="vendor-portal-body">
+        ${vendorViewMode === 'pricing' ? this.getPricingMatrixHtml(items, vendors, pricing) : this.getVendorRegistryHtml(vendors)}
+      </div>
+    `;
+
+    // Attach Toggle Listeners
+    document.getElementById('btn-toggle-pricing-view').addEventListener('click', () => {
+      vendorViewMode = 'pricing';
+      vendorSearchQuery = '';
+      this.render();
+    });
+    document.getElementById('btn-toggle-directory-view').addEventListener('click', () => {
+      vendorViewMode = 'directory';
+      vendorSearchQuery = '';
+      this.render();
+    });
+
+    const regBtn = document.getElementById('btn-register-vendor-trigger');
+    if (regBtn) {
+      regBtn.addEventListener('click', () => {
+        this.openAddVendorModal();
+      });
+    }
+
+    // Attach matrix/directory sub-events
+    if (vendorViewMode === 'pricing') {
+      this.attachPricingMatrixEvents();
+    } else {
+      this.attachVendorRegistryEvents();
+    }
+  }
+
+  static getPricingMatrixHtml(items, vendors, pricing) {
+    let filteredItems = items.filter(item => {
+      const q = vendorSearchQuery.toLowerCase().trim();
+      const matchesSearch = !q || item.name.toLowerCase().includes(q) || item.id.toLowerCase().includes(q);
+      const matchesCat = vendorFilterCategory === 'All' || item.category === vendorFilterCategory;
+      return matchesSearch && matchesCat;
+    });
+
+    // Auto-select first item if none is selected
+    if (!selectedCompareItemId && filteredItems.length > 0) {
+      selectedCompareItemId = filteredItems[0].id;
+    }
+
+    const selectedItem = items.find(i => i.id === selectedCompareItemId);
+    let selectedOffers = pricing.filter(p => p.itemId === selectedCompareItemId);
+    selectedOffers.sort((a, b) => a.price - b.price);
+
+    const categories = ['All', 'Stationery', 'Sports', 'Canteen', 'Housekeeping', 'Event Materials', 'Shared Assets'];
+
+    return `
+      <div class="vendor-split-layout" style="display: grid; grid-template-columns: 320px 1fr; gap: 24px; align-items: start;">
+        <!-- Left Pane: Items -->
+        <div class="vendor-left-pane dashboard-panel" style="padding: 20px; display: flex; flex-direction: column; gap: 16px;">
+          <h3 style="font-size: 1rem; font-weight: 600;">Inventory Products</h3>
+          
+          <div class="search-input-wrapper" style="width: 100%;">
+            <i data-lucide="search" style="width: 16px; height: 16px;"></i>
+            <input type="text" class="search-control" id="vendor-item-search" placeholder="Search items..." value="${vendorSearchQuery}">
+          </div>
+
+          <div style="width: 100%;">
+            <select class="filter-select" id="vendor-item-category" style="width: 100%;">
+              ${categories.map(c => `<option value="${c}" ${vendorFilterCategory === c ? 'selected' : ''}>${c === 'All' ? '📁 All Categories' : c}</option>`).join('')}
+            </select>
+          </div>
+
+          <div class="vendor-item-scroll" style="max-height: 480px; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; padding-right: 4px;">
+            ${filteredItems.map(item => {
+              const offersCount = pricing.filter(p => p.itemId === item.id).length;
+              const isSelected = item.id === selectedCompareItemId;
+              return `
+                <div class="vendor-item-selection-card" data-item-id="${item.id}" style="padding: 12px; border-radius: var(--border-radius-md); border: 1px solid ${isSelected ? 'var(--accent-color)' : 'var(--border-color)'}; cursor: pointer; transition: all var(--transition-fast); background-color: ${isSelected ? 'var(--accent-light)' : 'var(--bg-secondary)'};">
+                  <div style="font-weight: 600; font-size: 0.88rem; color: ${isSelected ? 'var(--accent-color)' : 'var(--text-primary)'};">${item.name}</div>
+                  <div style="display: flex; justify-content: space-between; align-items: center; margin-top: 6px; font-size: 0.75rem; color: var(--text-muted);">
+                    <span>${item.id}</span>
+                    <span class="badge ${offersCount > 0 ? 'badge-info' : 'badge-danger'}" style="padding: 2px 6px; font-size: 0.65rem;">${offersCount} quotes</span>
+                  </div>
+                </div>
+              `;
+            }).join('') || `<p style="text-align: center; color: var(--text-muted); padding: 20px;">No items match filters.</p>`}
+          </div>
+        </div>
+
+        <!-- Right Pane: Quotes Matrix -->
+        <div class="vendor-right-pane dashboard-panel" style="padding: 24px;">
+          ${selectedItem ? `
+            <div class="pricing-analysis-header" style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid var(--border-color); padding-bottom: 16px; margin-bottom: 20px;">
+              <div>
+                <span class="badge badge-info" style="margin-bottom: 6px; font-size: 0.7rem;">${selectedItem.category}</span>
+                <h2 style="font-size: 1.25rem; font-weight: 700; color: var(--text-primary);">${selectedItem.name}</h2>
+                <p style="font-size: 0.8rem; color: var(--text-muted); margin-top: 2px;">Catalog Code: <code>${selectedItem.id}</code> | Default Supplier: <strong style="color: var(--text-primary);">${selectedItem.vendor || 'Not set'}</strong></p>
+              </div>
+              <div>
+                ${(currentRole === 'super_admin' || currentRole === 'admin') ? `
+                  <button class="btn btn-secondary btn-sm" id="btn-add-offer-trigger">
+                    <i data-lucide="plus-circle" style="width: 14px; height: 14px; margin-right: 4px; display: inline-block; vertical-align: middle;"></i> Submit Quote
+                  </button>
+                ` : ''}
+              </div>
+            </div>
+
+            <!-- Top 3 Bidding Podium Cards -->
+            ${selectedOffers.length > 0 ? `
+              <div style="margin-bottom: 24px;">
+                <h3 style="font-size: 0.95rem; font-weight: 700; margin-bottom: 14px; color: var(--text-primary); display: flex; align-items: center; gap: 6px;">
+                  <i data-lucide="trophy" style="width: 16px; height: 16px; color: #fbbf24;"></i> Top Bidders Bidding Podium
+                </h3>
+                <div class="pricing-podium-container" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 16px;">
+                  ${selectedOffers.slice(0, 3).map((offer, idx) => {
+                    const vendor = vendors.find(v => v.id === offer.vendorId);
+                    if (!vendor) return '';
+                    const rank = idx + 1;
+                    
+                    let cardBorderColor = '';
+                    let cardBgColor = '';
+                    let rankTitle = '';
+                    let badgeStyle = '';
+                    
+                    if (rank === 1) {
+                      cardBorderColor = '#fbbf24';
+                      cardBgColor = 'rgba(254, 243, 199, 0.15)';
+                      rankTitle = 'Best Value';
+                      badgeStyle = 'background-color: #fef3c7; color: #d97706; border: 1px solid #fcd34d;';
+                    } else if (rank === 2) {
+                      cardBorderColor = '#94a3b8';
+                      cardBgColor = 'rgba(241, 245, 249, 0.2)';
+                      rankTitle = 'Runner Up';
+                      badgeStyle = 'background-color: #f1f5f9; color: #475569; border: 1px solid #cbd5e1;';
+                    } else if (rank === 3) {
+                      cardBorderColor = '#ea580c';
+                      cardBgColor = 'rgba(255, 237, 213, 0.15)';
+                      rankTitle = '3rd Choice';
+                      badgeStyle = 'background-color: #ffedd5; color: #c2410c; border: 1px solid #fed7aa;';
+                    }
+
+                    const isCurrentVendor = selectedItem.vendor === vendor.name;
+
+                    return `
+                      <div class="podium-card rank-card-${rank}" style="border: 2px solid ${cardBorderColor}; background-color: ${cardBgColor}; border-radius: var(--border-radius-lg); padding: 16px; display: flex; flex-direction: column; gap: 10px; box-shadow: var(--shadow-sm); position: relative; transition: all var(--transition-fast);">
+                        <div>
+                          <span class="badge" style="padding: 2px 8px; font-size: 0.65rem; font-weight: 700; ${badgeStyle}">${rankTitle}</span>
+                        </div>
+                        <div style="margin-top: 4px;">
+                          <h4 style="font-size: 0.9rem; font-weight: 700; color: var(--text-primary); margin-bottom: 2px; padding-right: 24px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;" title="${vendor.name}">${vendor.name}</h4>
+                          <span style="font-size: 0.72rem; color: var(--text-muted);">${vendor.contact}</span>
+                        </div>
+                        <div style="display: flex; justify-content: space-between; align-items: baseline; margin-top: auto; border-top: 1px solid var(--border-color); padding-top: 10px;">
+                          <div style="font-size: 1.3rem; font-weight: 800; font-family: var(--font-mono); color: var(--text-primary);">₹${offer.price}</div>
+                          <div style="font-size: 0.75rem; color: var(--text-muted); font-family: var(--font-mono);">${offer.deliveryDays}d delivery</div>
+                        </div>
+                        <div style="display: flex; gap: 6px; margin-top: 4px;">
+                          <button class="btn btn-success btn-sm" style="flex: 1; padding: 4px 8px; font-size: 0.75rem;" onclick="window.UIObj.openProcureModal('${vendor.id}', '${selectedItem.id}', ${offer.price})">
+                            <i data-lucide="shopping-cart" style="width: 11px; height: 11px; display: inline-block; vertical-align: middle; margin-right: 2px;"></i> Procure
+                          </button>
+                          ${!isCurrentVendor ? `
+                            <button class="btn btn-secondary btn-sm" style="flex: 1; padding: 4px 8px; font-size: 0.75rem;" onclick="window.UIObj.handleSetDefaultVendor('${selectedItem.id}', '${vendor.name}')">
+                              Select
+                            </button>
+                          ` : `
+                            <span class="badge badge-success" style="flex: 1; text-align: center; font-size: 0.7rem; justify-content: center; background-color: var(--success-light); color: var(--success-color); border: 1px solid var(--success-color);"><i data-lucide="check" style="width: 11px; height: 11px; display: inline-block; vertical-align: middle; margin-right: 2px;"></i> Active</span>
+                          `}
+                        </div>
+                      </div>
+                    `;
+                  }).join('')}
+                </div>
+              </div>
+            ` : ''}
+
+            <h3 style="font-size: 0.95rem; font-weight: 600; margin-bottom: 14px; color: var(--text-primary);">All Competitive Price Quotes</h3>
+            <div class="table-responsive" style="margin-bottom: 24px;">
+              <table class="table-premium">
+                <thead>
+                  <tr>
+                    <th style="width: 100px; text-align: center;">Rank</th>
+                    <th>Supplier Details</th>
+                    <th>Rating</th>
+                    <th>Availability</th>
+                    <th>Lead Time</th>
+                    <th>Price Offer</th>
+                    <th style="text-align: center;">Actions</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  ${selectedOffers.map((offer, idx) => {
+                    const vendor = vendors.find(v => v.id === offer.vendorId);
+                    if (!vendor) return '';
+                    
+                    const rank = idx + 1;
+                    let rankClass = '';
+                    let rankBadge = '';
+                    
+                    if (rank === 1) {
+                      rankClass = 'rank-gold';
+                      rankBadge = '<span class="badge" style="background-color: #fef3c7; color: #d97706; font-weight: 700; border: 1px solid #fcd34d;">1st Best</span>';
+                    } else if (rank === 2) {
+                      rankClass = 'rank-silver';
+                      rankBadge = '<span class="badge" style="background-color: #f1f5f9; color: #475569; font-weight: 700; border: 1px solid #cbd5e1;">2nd Best</span>';
+                    } else if (rank === 3) {
+                      rankClass = 'rank-bronze';
+                      rankBadge = '<span class="badge" style="background-color: #ffedd5; color: #c2410c; font-weight: 700; border: 1px solid #fed7aa;">3rd Best</span>';
+                    } else {
+                      rankBadge = `<span class="badge" style="background-color: var(--bg-tertiary); color: var(--text-secondary); border: 1px solid var(--border-color); font-weight: 500;">Rank ${rank}</span>`;
+                    }
+
+                    const isCurrentVendor = selectedItem.vendor === vendor.name;
+                    const stockBadge = offer.status === 'In Stock' 
+                      ? `<span class="badge badge-success" style="padding: 2px 8px; font-size: 0.7rem;">In Stock</span>`
+                      : `<span class="badge badge-danger" style="padding: 2px 8px; font-size: 0.7rem;">Out of Stock</span>`;
+
+                    return `
+                      <tr class="${rankClass}" style="transition: all var(--transition-fast);">
+                        <td style="text-align: center; vertical-align: middle;">${rankBadge}</td>
+                        <td>
+                          <div style="font-weight: 600; font-size: 0.9rem; color: var(--text-primary);">${vendor.name}</div>
+                          <span style="font-size: 0.75rem; color: var(--text-muted);">${vendor.contact} | ${vendor.email}</span>
+                        </td>
+                        <td>
+                          <div style="display: flex; align-items: center; gap: 4px; font-weight: 600; color: #eab308; font-size: 0.85rem;">
+                            <span>★</span>
+                            <span style="color: var(--text-primary);">${vendor.rating}</span>
+                          </div>
+                        </td>
+                        <td>${stockBadge}</td>
+                        <td><span style="font-family: var(--font-mono); font-size: 0.8rem; background-color: var(--bg-tertiary); padding: 2px 6px; border-radius: 4px; border: 1px solid var(--border-color);">${offer.deliveryDays} days</span></td>
+                        <td>
+                          <strong style="font-size: 1.05rem; font-family: var(--font-mono); color: ${rank === 1 ? 'var(--success-color)' : 'var(--text-primary)'};">₹${offer.price}</strong>
+                        </td>
+                        <td>
+                          <div class="action-cell-buttons" style="justify-content: center; gap: 8px;">
+                            <button class="btn btn-success btn-sm" onclick="window.UIObj.openProcureModal('${vendor.id}', '${selectedItem.id}', ${offer.price})" title="Procure stock from this supplier">
+                              <i data-lucide="shopping-cart" style="width: 12px; height: 12px; display: inline-block; vertical-align: middle; margin-right: 2px;"></i> Procure
+                            </button>
+                            
+                            ${!isCurrentVendor ? `
+                              <button class="btn btn-secondary btn-sm" onclick="window.UIObj.handleSetDefaultVendor('${selectedItem.id}', '${vendor.name}')" title="Set this vendor as default for this item">
+                                <i data-lucide="check" style="width: 12px; height: 12px; display: inline-block; vertical-align: middle; margin-right: 2px;"></i> Select Vendor
+                              </button>
+                            ` : `
+                              <span class="badge badge-success" style="background-color: var(--success-light); color: var(--success-color); border: 1px solid var(--success-color); font-weight: 600; font-size: 0.7rem;"><i data-lucide="check" style="width: 12px; height: 12px; display: inline-block; vertical-align: middle; margin-right:2px;"></i> Active Vendor</span>
+                            `}
+
+                            ${(currentRole === 'super_admin' || currentRole === 'admin') ? `
+                              <button class="btn btn-danger btn-sm btn-icon-only" style="width:28px; height:28px; border-radius: 6px;" onclick="window.UIObj.handleDeletePriceOffer('${vendor.id}', '${selectedItem.id}')" title="Remove offer">
+                                <i data-lucide="trash-2" style="width: 12px; height: 12px;"></i>
+                              </button>
+                            ` : ''}
+                          </div>
+                        </td>
+                      </tr>
+                    `;
+                  }).join('') || `
+                    <tr>
+                      <td colspan="7" style="text-align: center; padding: 48px; color: var(--text-muted);">
+                        <i data-lucide="info" style="width: 32px; height: 32px; margin-bottom: 8px;"></i>
+                        <p>No vendor has submitted pricing quotes for this item yet.</p>
+                      </td>
+                    </tr>
+                  `}
+                </tbody>
+              </table>
+            </div>
+
+            <!-- Price Analysis Visual Chart / Insight -->
+            ${selectedOffers.length > 0 ? `
+              <div class="pricing-analysis-insight" style="background-color: var(--bg-tertiary); padding: 18px; border-radius: var(--border-radius-md); border: 1px solid var(--border-color); display: flex; flex-direction: column; gap: 8px;">
+                <h4 style="font-size: 0.88rem; font-weight: 700; color: var(--text-primary); display: flex; align-items: center; gap: 6px;">
+                  <i data-lucide="sparkles" style="color: #eab308; width: 14px; height: 14px;"></i> Supplier Value Analysis
+                </h4>
+                <div style="font-size: 0.82rem; color: var(--text-secondary); line-height: 1.5;">
+                  The lowest price offered is <strong style="color: var(--success-color)">₹${selectedOffers[0].price}</strong> by <strong>${(vendors.find(v => v.id === selectedOffers[0].vendorId) || {}).name}</strong>.
+                  ${selectedOffers.length > 1 ? `This is <strong style="color: var(--success-color)">${(((selectedOffers[1].price - selectedOffers[0].price) / selectedOffers[1].price) * 100).toFixed(0)}% cheaper</strong> than the next best quote (₹${selectedOffers[1].price} by ${(vendors.find(v => v.id === selectedOffers[1].vendorId) || {}).name}).` : ''}
+                  Procuring from the best-ranked supplier is highly recommended to save departmental budgets.
+                </div>
+              </div>
+            ` : ''}
+          ` : `
+            <div style="text-align: center; padding: 80px 0; color: var(--text-muted);">
+              <i data-lucide="help-circle" style="width: 48px; height: 48px; margin-bottom: 12px;"></i>
+              <h3>No Item Selected</h3>
+              <p>Please select an item from the left pane to view competitive supplier quotes.</p>
+            </div>
+          `}
+        </div>
+      </div>
+    `;
+  }
+
+  static attachPricingMatrixEvents() {
+    const searchEl = document.getElementById('vendor-item-search');
+    if (searchEl) {
+      searchEl.addEventListener('input', (e) => {
+        vendorSearchQuery = e.target.value;
+        setTimeout(() => {
+          const inp = document.getElementById('vendor-item-search');
+          if (inp) {
+            inp.focus();
+            inp.setSelectionRange(inp.value.length, inp.value.length);
+          }
+        }, 0);
+        this.render();
+      });
+    }
+
+    const categoryEl = document.getElementById('vendor-item-category');
+    if (categoryEl) {
+      categoryEl.addEventListener('change', (e) => {
+        vendorFilterCategory = e.target.value;
+        this.render();
+      });
+    }
+
+    document.querySelectorAll('.vendor-item-selection-card').forEach(card => {
+      card.addEventListener('click', (e) => {
+        selectedCompareItemId = e.currentTarget.getAttribute('data-item-id');
+        this.render();
+      });
+    });
+
+    const addOfferBtn = document.getElementById('btn-add-offer-trigger');
+    if (addOfferBtn) {
+      addOfferBtn.addEventListener('click', () => {
+        this.openAddOfferModal(selectedCompareItemId);
+      });
+    }
+  }
+
+  static getVendorRegistryHtml(vendors) {
+    let filteredVendors = vendors.filter(v => {
+      const q = vendorSearchQuery.toLowerCase().trim();
+      return !q || v.name.toLowerCase().includes(q) || v.contact.toLowerCase().includes(q) || v.category.toLowerCase().includes(q);
+    });
+
+    return `
+      <div style="margin-bottom: 20px;">
+        <div class="search-input-wrapper" style="max-width: 400px;">
+          <i data-lucide="search"></i>
+          <input type="text" class="search-control" id="vendor-directory-search" placeholder="Search registry by name, contact, category..." value="${vendorSearchQuery}">
+        </div>
+      </div>
+
+      <div class="vendors-directory-grid" style="display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 20px;">
+        ${filteredVendors.map(vendor => {
+          return `
+            <div class="vendor-directory-card dashboard-panel" style="padding: 20px; display: flex; flex-direction: column; gap: 14px; position: relative;">
+              <div style="display: flex; justify-content: space-between; align-items: start;">
+                <div style="width: 40px; height: 40px; background-color: var(--accent-light); color: var(--accent-color); border-radius: var(--border-radius-md); display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 1.1rem; flex-shrink: 0; margin-right: 12px;">
+                  ${vendor.name.charAt(0)}
+                </div>
+                <div style="flex: 1;">
+                  <h3 style="font-size: 0.95rem; font-weight: 700; margin-bottom: 4px; line-height: 1.3; color: var(--text-primary);">${vendor.name}</h3>
+                  <div style="display: flex; gap: 6px; align-items: center; flex-wrap: wrap;">
+                    <span class="badge badge-info" style="padding: 2px 6px; font-size: 0.65rem;">${vendor.category}</span>
+                    <span class="badge badge-success" style="padding: 2px 8px; font-size: 0.65rem; background-color: var(--success-light); color: var(--success-color);">Active</span>
+                  </div>
+                </div>
+                <div style="display: flex; align-items: center; gap: 2px; font-weight: 600; color: #eab308; font-size: 0.85rem;">
+                  <span>★</span>
+                  <span style="color: var(--text-primary);">${vendor.rating}</span>
+                </div>
+              </div>
+
+              <div style="border-top: 1px solid var(--border-color); padding-top: 12px; display: flex; flex-direction: column; gap: 6px; font-size: 0.8rem; color: var(--text-secondary);">
+                <p><strong>Contact:</strong> ${vendor.contact}</p>
+                <p><strong>Email:</strong> ${vendor.email}</p>
+                <p><strong>Phone:</strong> ${vendor.phone}</p>
+                <p><strong>Address:</strong> ${vendor.address}</p>
+              </div>
+
+              <div style="display: flex; gap: 8px; margin-top: auto; border-top: 1px solid var(--border-color); padding-top: 12px; justify-content: flex-end;">
+                <button class="btn btn-secondary btn-sm" onclick="window.UIObj.handleViewVendorQuotes('${vendor.id}')" title="Filter quotes by this supplier">
+                  <i data-lucide="tag" style="width: 12px; height: 12px; display: inline-block; vertical-align: middle; margin-right: 2px;"></i> Quotes
+                </button>
+                ${(currentRole === 'super_admin' || currentRole === 'admin') ? `
+                  <button class="btn btn-secondary btn-sm" onclick="window.UIObj.openEditVendorModal('${vendor.id}')">
+                    <i data-lucide="edit-2" style="width: 12px; height: 12px; display: inline-block; vertical-align: middle; margin-right: 2px;"></i> Edit
+                  </button>
+                  <button class="btn btn-danger btn-sm btn-icon-only" style="width:28px; height:28px; border-radius: 6px;" onclick="window.UIObj.handleDeleteVendor('${vendor.id}')">
+                    <i data-lucide="trash-2" style="width: 12px; height: 12px;"></i>
+                  </button>
+                ` : ''}
+              </div>
+            </div>
+          `;
+        }).join('') || `
+          <div style="grid-column: 1 / -1; text-align: center; padding: 48px; color: var(--text-muted);">
+            <i data-lucide="users" style="width: 32px; height: 32px; margin-bottom: 8px;"></i>
+            <p>No vendors match search criteria.</p>
+          </div>
+        `}
+      </div>
+    `;
+  }
+
+  static attachVendorRegistryEvents() {
+    const searchEl = document.getElementById('vendor-directory-search');
+    if (searchEl) {
+      searchEl.addEventListener('input', (e) => {
+        vendorSearchQuery = e.target.value;
+        setTimeout(() => {
+          const inp = document.getElementById('vendor-directory-search');
+          if (inp) {
+            inp.focus();
+            inp.setSelectionRange(inp.value.length, inp.value.length);
+          }
+        }, 0);
+        this.render();
+      });
+    }
+  }
+
+  static handleViewVendorQuotes(vendorId) {
+    const vendors = InventoryDB.getVendors();
+    const vendor = vendors.find(v => v.id === vendorId);
+    if (vendor) {
+      vendorViewMode = 'pricing';
+      vendorSearchQuery = '';
+      
+      const pricing = InventoryDB.getVendorPricing();
+      const offers = pricing.filter(p => p.vendorId === vendorId);
+      if (offers.length > 0) {
+        selectedCompareItemId = offers[0].itemId;
+      }
+      this.render();
+      this.showToast(`Showing quotes offered by ${vendor.name}`, 'info');
+    }
+  }
+
+  static handleSetDefaultVendor(itemId, vendorName) {
+    const items = InventoryDB.getItems();
+    const item = items.find(i => i.id === itemId);
+    if (item) {
+      item.vendor = vendorName;
+      const userObj = this.getActiveUser();
+      InventoryDB.updateItem(item, userObj.name, userObj.role);
+      
+      this.render();
+      this.showToast(`Updated default supplier for ${item.name} to ${vendorName}`, 'success');
+    }
+  }
+
+  static handleDeletePriceOffer(vendorId, itemId) {
+    const vendors = InventoryDB.getVendors();
+    const vendor = vendors.find(v => v.id === vendorId);
+    const vendorName = vendor ? vendor.name : vendorId;
+    
+    this.openConfirm(
+      "Remove Price Quote",
+      `Are you sure you want to remove the price quote for ${itemId} offered by ${vendorName}?`,
+      () => {
+        const userObj = this.getActiveUser();
+        const success = InventoryDB.deletePriceOffer(vendorId, itemId, userObj.name, userObj.role);
+        if (success) {
+          this.render();
+          this.showToast("Removed price quote successfully.", "success");
+        } else {
+          this.showToast("Failed to remove price quote.", "danger");
+        }
+      }
+    );
+  }
+
+  static handleDeleteVendor(vendorId) {
+    const vendors = InventoryDB.getVendors();
+    const vendor = vendors.find(v => v.id === vendorId);
+    if (!vendor) return;
+
+    this.openConfirm(
+      "De-register Vendor",
+      `Are you sure you want to de-register "${vendor.name}"? This will remove all their contact details and delete all of their competitive price quotes.`,
+      () => {
+        const userObj = this.getActiveUser();
+        InventoryDB.deleteVendor(vendorId, userObj.name, userObj.role);
+        this.render();
+        this.showToast(`Successfully de-registered vendor: ${vendor.name}`, "success");
+      }
+    );
+  }
+
+  static openProcureModal(vendorId, itemId, price) {
+    const vendors = InventoryDB.getVendors();
+    const vendor = vendors.find(v => v.id === vendorId);
+    const items = InventoryDB.getItems();
+    const item = items.find(i => i.id === itemId);
+    if (!vendor || !item) return;
+
+    const reorderQty = Math.max(1, item.reorderLevel - item.quantity) || 10;
+
+    const bodyHtml = `
+      <form id="procurement-form" onsubmit="event.preventDefault();" style="display: flex; flex-direction: column; gap: 14px;">
+        <div style="background-color: var(--bg-tertiary); padding: 14px; border-radius: var(--border-radius-md); font-size: 0.88rem; display: flex; flex-direction: column; gap: 8px; border: 1px solid var(--border-color);">
+          <div><strong>Product Name:</strong> ${item.name}</div>
+          <div><strong>Supplier Name:</strong> ${vendor.name}</div>
+          <div><strong>Bidding Price:</strong> ₹${price} / ${item.uom || 'unit'}</div>
+          <div><strong>Lead Time:</strong> Delivery in ${offerDeliveryDays(vendor)}</div>
+        </div>
+
+        <div class="form-group">
+          <label for="procure-qty">Procurement Quantity</label>
+          <input type="number" class="form-control" id="procure-qty" min="1" value="${reorderQty}" required style="width: 100%;">
+        </div>
+
+        <div style="border-top: 1px solid var(--border-color); padding-top: 12px; display: flex; justify-content: space-between; font-weight: 700; font-size: 1rem;">
+          <span>Estimated Indent Value:</span>
+          <span id="procure-total-cost" style="color: var(--accent-color);">₹${reorderQty * price}</span>
+        </div>
+
+        <div class="form-group">
+          <label for="procure-comments">Procurement Notes / Justification</label>
+          <input type="text" class="form-control" id="procure-comments" placeholder="Low stock replenishment, departmental request etc." style="width: 100%;">
+        </div>
+      </form>
+    `;
+
+    // Helper inside static method context or closure
+    function offerDeliveryDays(v) {
+      return v.rating >= 4.7 ? '1-2 days' : '3-4 days';
+    }
+
+    const footerHtml = `
+      <button class="btn btn-secondary" onclick="window.UIObj.closeModal()">Cancel</button>
+      <button class="btn btn-success" id="procure-submit-btn">Raise Procurement Indent</button>
+    `;
+
+    this.openModal(`Raise Purchase Indent: ${item.name}`, bodyHtml, footerHtml);
+
+    const qtyInput = document.getElementById('procure-qty');
+    const totalEl = document.getElementById('procure-total-cost');
+    qtyInput.addEventListener('input', () => {
+      const q = parseInt(qtyInput.value) || 0;
+      totalEl.textContent = `₹${q * price}`;
+    });
+
+    document.getElementById('procure-submit-btn').addEventListener('click', () => {
+      const qty = parseInt(qtyInput.value) || 0;
+      if (qty <= 0) {
+        this.showToast("Procurement quantity must be at least 1.", "warning");
+        return;
+      }
+      const notes = document.getElementById('procure-comments').value.trim() || 'Procurement restock';
+      const userObj = this.getActiveUser();
+
+      const newRequestId = `REQ-${Date.now().toString().slice(-4)}`;
+      const newRequest = {
+        id: newRequestId,
+        itemId: item.id,
+        itemName: item.name,
+        quantity: qty,
+        requestedBy: `Procured from ${vendor.name} (${userObj.name})`,
+        role: userObj.role,
+        status: userObj.role === 'super_admin' ? 'Approved' : 'Pending',
+        requestDate: new Date().toISOString().split('T')[0],
+        dueDate: null,
+        issueDate: null,
+        returnDate: null,
+        approverComments: `Purchase Order raised via competitive bidding. Supplier: ${vendor.name}. Cost: ₹${qty * price}. Notes: ${notes}`
+      };
+
+      InventoryDB.addRequest(newRequest, userObj.name, userObj.role);
+      InventoryDB.addLog(userObj.name, userObj.role, `Created purchase indent ${newRequestId} for ${qty}x ${item.name} from ${vendor.name} at ₹${price} each (Total: ₹${qty * price}).`);
+
+      this.closeModal();
+      this.render();
+      this.showToast(`Procurement indent ${newRequestId} raised successfully.`, "success");
+    });
+  }
+
+  static openAddVendorModal() {
+    const categories = ['Stationery', 'Sports', 'Canteen', 'Housekeeping', 'Event Materials', 'Shared Assets'];
+    
+    const bodyHtml = `
+      <form id="vendor-registration-form" onsubmit="event.preventDefault();" style="display: flex; flex-direction: column; gap: 12px;">
+        <div class="form-group">
+          <label for="vendor-reg-name">Vendor Name*</label>
+          <input type="text" class="form-control" id="vendor-reg-name" required placeholder="e.g. Acme Tech Corp" style="width: 100%;">
+        </div>
+
+        <div class="form-group" style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px;">
+          <div>
+            <label for="vendor-reg-category">Category*</label>
+            <select class="form-control" id="vendor-reg-category" required style="width: 100%;">
+              ${categories.map(cat => `<option value="${cat}">${cat}</option>`).join('')}
+            </select>
+          </div>
+          <div>
+            <label for="vendor-reg-rating">Initial Rating (1-5)*</label>
+            <input type="number" class="form-control" id="vendor-reg-rating" min="1" max="5" step="0.1" value="4.5" required style="width: 100%;">
+          </div>
+        </div>
+
+        <div class="form-group" style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px;">
+          <div>
+            <label for="vendor-reg-contact">Contact Person*</label>
+            <input type="text" class="form-control" id="vendor-reg-contact" required placeholder="e.g. John Doe" style="width: 100%;">
+          </div>
+          <div>
+            <label for="vendor-reg-phone">Phone Number*</label>
+            <input type="text" class="form-control" id="vendor-reg-phone" required placeholder="e.g. +91 99999 88888" style="width: 100%;">
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label for="vendor-reg-email">Email Address*</label>
+          <input type="email" class="form-control" id="vendor-reg-email" required placeholder="e.g. contact@acme.com" style="width: 100%;">
+        </div>
+
+        <div class="form-group">
+          <label for="vendor-reg-address">Business Address</label>
+          <input type="text" class="form-control" id="vendor-reg-address" placeholder="e.g. Plot 12, IT Park, Delhi" style="width: 100%;">
+        </div>
+      </form>
+    `;
+
+    const footerHtml = `
+      <button class="btn btn-secondary" onclick="window.UIObj.closeModal()">Cancel</button>
+      <button class="btn btn-primary" id="vendor-reg-submit-btn">Register Vendor</button>
+    `;
+
+    this.openModal("Register New Vendor", bodyHtml, footerHtml);
+
+    document.getElementById('vendor-reg-submit-btn').addEventListener('click', () => {
+      const name = document.getElementById('vendor-reg-name').value.trim();
+      const category = document.getElementById('vendor-reg-category').value;
+      const rating = parseFloat(document.getElementById('vendor-reg-rating').value) || 4.5;
+      const contact = document.getElementById('vendor-reg-contact').value.trim();
+      const phone = document.getElementById('vendor-reg-phone').value.trim();
+      const email = document.getElementById('vendor-reg-email').value.trim();
+      const address = document.getElementById('vendor-reg-address').value.trim() || 'N/A';
+
+      if (!name || !contact || !phone || !email) {
+        this.showToast("Please fill in all required fields.", "warning");
+        return;
+      }
+
+      const userObj = this.getActiveUser();
+      const newVendorId = `VND-${Date.now().toString().slice(-3)}`;
+      const newVendor = {
+        id: newVendorId,
+        name,
+        category,
+        rating,
+        contact,
+        phone,
+        email,
+        address,
+        status: "Active"
+      };
+
+      InventoryDB.addVendor(newVendor, userObj.name, userObj.role);
+      this.closeModal();
+      
+      vendorViewMode = 'directory';
+      vendorSearchQuery = name;
+      this.render();
+      this.showToast(`Vendor ${name} registered successfully!`, "success");
+    });
+  }
+
+  static openEditVendorModal(vendorId) {
+    const vendors = InventoryDB.getVendors();
+    const vendor = vendors.find(v => v.id === vendorId);
+    if (!vendor) return;
+
+    const categories = ['Stationery', 'Sports', 'Canteen', 'Housekeeping', 'Event Materials', 'Shared Assets'];
+    
+    const bodyHtml = `
+      <form id="vendor-edit-form" onsubmit="event.preventDefault();" style="display: flex; flex-direction: column; gap: 12px;">
+        <div class="form-group">
+          <label for="vendor-edit-name">Vendor Name*</label>
+          <input type="text" class="form-control" id="vendor-edit-name" required value="${vendor.name}" style="width: 100%;">
+        </div>
+
+        <div class="form-group" style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px;">
+          <div>
+            <label for="vendor-edit-category">Category*</label>
+            <select class="form-control" id="vendor-edit-category" required style="width: 100%;">
+              ${categories.map(cat => `<option value="${cat}" ${vendor.category === cat ? 'selected' : ''}>${cat}</option>`).join('')}
+            </select>
+          </div>
+          <div>
+            <label for="vendor-edit-rating">Rating (1-5)*</label>
+            <input type="number" class="form-control" id="vendor-edit-rating" min="1" max="5" step="0.1" value="${vendor.rating}" required style="width: 100%;">
+          </div>
+        </div>
+
+        <div class="form-group" style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px;">
+          <div>
+            <label for="vendor-edit-contact">Contact Person*</label>
+            <input type="text" class="form-control" id="vendor-edit-contact" required value="${vendor.contact}" style="width: 100%;">
+          </div>
+          <div>
+            <label for="vendor-edit-phone">Phone Number*</label>
+            <input type="text" class="form-control" id="vendor-edit-phone" required value="${vendor.phone}" style="width: 100%;">
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label for="vendor-edit-email">Email Address*</label>
+          <input type="email" class="form-control" id="vendor-edit-email" required value="${vendor.email}" style="width: 100%;">
+        </div>
+
+        <div class="form-group">
+          <label for="vendor-edit-address">Business Address</label>
+          <input type="text" class="form-control" id="vendor-edit-address" value="${vendor.address || ''}" style="width: 100%;">
+        </div>
+      </form>
+    `;
+
+    const footerHtml = `
+      <button class="btn btn-secondary" onclick="window.UIObj.closeModal()">Cancel</button>
+      <button class="btn btn-primary" id="vendor-edit-submit-btn">Save Changes</button>
+    `;
+
+    this.openModal(`Edit Vendor: ${vendor.name}`, bodyHtml, footerHtml);
+
+    document.getElementById('vendor-edit-submit-btn').addEventListener('click', () => {
+      const name = document.getElementById('vendor-edit-name').value.trim();
+      const category = document.getElementById('vendor-edit-category').value;
+      const rating = parseFloat(document.getElementById('vendor-edit-rating').value) || vendor.rating;
+      const contact = document.getElementById('vendor-edit-contact').value.trim();
+      const phone = document.getElementById('vendor-edit-phone').value.trim();
+      const email = document.getElementById('vendor-edit-email').value.trim();
+      const address = document.getElementById('vendor-edit-address').value.trim() || 'N/A';
+
+      if (!name || !contact || !phone || !email) {
+        this.showToast("Please fill in all required fields.", "warning");
+        return;
+      }
+
+      const userObj = this.getActiveUser();
+      const updatedVendor = {
+        ...vendor,
+        name,
+        category,
+        rating,
+        contact,
+        phone,
+        email,
+        address
+      };
+
+      InventoryDB.updateVendor(updatedVendor, userObj.name, userObj.role);
+      this.closeModal();
+      this.render();
+      this.showToast(`Details updated for ${name}`, "success");
+    });
+  }
+
+  static openAddOfferModal(itemId) {
+    const vendors = InventoryDB.getVendors();
+    const items = InventoryDB.getItems();
+    const item = items.find(i => i.id === itemId);
+    const pricing = InventoryDB.getVendorPricing();
+    if (!item) return;
+
+    const bodyHtml = `
+      <form id="add-offer-form" onsubmit="event.preventDefault();" style="display: flex; flex-direction: column; gap: 12px;">
+        <div style="background-color: var(--bg-tertiary); padding: 10px; border-radius: var(--border-radius-md); font-size: 0.85rem; border: 1px solid var(--border-color);">
+          <strong>Product:</strong> ${item.name} (<code>${item.id}</code>)
+        </div>
+        
+        <div class="form-group">
+          <label for="offer-vendor-select">Select Supplier*</label>
+          <select class="form-control" id="offer-vendor-select" required style="width: 100%;">
+            ${vendors.map(v => `<option value="${v.id}">${v.name} (${v.category})</option>`).join('')}
+          </select>
+        </div>
+
+        <div class="form-group">
+          <label for="offer-price">Bidding Price Offer (₹)*</label>
+          <input type="number" class="form-control" id="offer-price" min="0" required placeholder="e.g. 150" style="width: 100%;">
+        </div>
+
+        <div class="form-group" style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px;">
+          <div>
+            <label for="offer-days">Delivery Time (Days)*</label>
+            <input type="number" class="form-control" id="offer-days" min="1" value="3" required style="width: 100%;">
+          </div>
+          <div>
+            <label for="offer-status">Availability Status*</label>
+            <select class="form-control" id="offer-status" required style="width: 100%;">
+              <option value="In Stock">In Stock</option>
+              <option value="Out of Stock">Out of Stock</option>
+            </select>
+          </div>
+        </div>
+      </form>
+    `;
+
+    const footerHtml = `
+      <button class="btn btn-secondary" onclick="window.UIObj.closeModal()">Cancel</button>
+      <button class="btn btn-primary" id="offer-submit-btn">Submit Quote</button>
+    `;
+
+    this.openModal(`Submit Supplier Quote: ${item.id}`, bodyHtml, footerHtml);
+
+    const vendorSelect = document.getElementById('offer-vendor-select');
+    const priceInput = document.getElementById('offer-price');
+    const daysInput = document.getElementById('offer-days');
+    const statusSelect = document.getElementById('offer-status');
+
+    const updatePreFill = () => {
+      const vId = vendorSelect.value;
+      const existing = pricing.find(p => p.vendorId === vId && p.itemId === itemId);
+      if (existing) {
+        priceInput.value = existing.price;
+        daysInput.value = existing.deliveryDays;
+        statusSelect.value = existing.status;
+      } else {
+        priceInput.value = '';
+        daysInput.value = '3';
+        statusSelect.value = 'In Stock';
+      }
+    };
+
+    vendorSelect.addEventListener('change', updatePreFill);
+    updatePreFill();
+
+    document.getElementById('offer-submit-btn').addEventListener('click', () => {
+      const vendorId = vendorSelect.value;
+      const price = parseFloat(priceInput.value);
+      const days = parseInt(daysInput.value) || 3;
+      const status = statusSelect.value;
+
+      if (isNaN(price) || price < 0) {
+        this.showToast("Please enter a valid price.", "warning");
+        return;
+      }
+
+      const userObj = this.getActiveUser();
+      const newOffer = {
+        vendorId,
+        itemId,
+        price,
+        deliveryDays: days,
+        status
+      };
+
+      InventoryDB.addOrUpdatePriceOffer(newOffer, userObj.name, userObj.role);
+      this.closeModal();
+      this.render();
+      this.showToast("Supplier pricing quote saved successfully.", "success");
     });
   }
 }

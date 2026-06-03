@@ -3,6 +3,8 @@ const DB_ITEMS_KEY = 'college_inventory_items';
 const DB_REQUESTS_KEY = 'college_inventory_requests';
 const DB_LOGS_KEY = 'college_inventory_logs';
 const DB_LOCATIONS_KEY = 'college_inventory_locations';
+const DB_VENDORS_KEY = 'college_inventory_vendors';
+const DB_VENDOR_PRICING_KEY = 'college_inventory_vendor_pricing';
 
 // Seed Data
 const DEFAULT_ITEMS = [
@@ -290,6 +292,91 @@ const DEFAULT_LOCATIONS = [
   { name: "AV Lab Cabinet B", capacity: 10, itemsCount: 1 }
 ];
 
+const DEFAULT_VENDORS = [
+  { id: "VND-001", name: "Raj & Co. Stationery", contact: "Rajesh Kumar", email: "sales@rajstationery.com", phone: "+91 98765 43210", rating: 4.8, category: "Stationery", address: "G-12, Sector 4, Metro Plaza, Noida", status: "Active" },
+  { id: "VND-002", name: "Metro Sports Wear", contact: "Vikram Malhotra", email: "metro.sports@gmail.com", phone: "+91 87654 32109", rating: 4.6, category: "Sports", address: "14/A, Khel Gaon Marg, New Delhi", status: "Active" },
+  { id: "VND-003", name: "Amul Dairy Distributor", contact: "Suresh Patel", email: "amul.dist@dairy.in", phone: "+91 76543 21098", rating: 4.9, category: "Canteen", address: "Okhla Industrial Area Phase-III, New Delhi", status: "Active" },
+  { id: "VND-004", name: "Modern Bread Agency", contact: "Joseph D'Souza", email: "modern.bread@bakery.org", phone: "+91 65432 10987", rating: 4.5, category: "Canteen", address: "Peeragarhi Industrial Area, Delhi", status: "Active" },
+  { id: "VND-005", name: "SuperClean Products Ltd", contact: "Meera Nair", email: "wholesale@superclean.co.in", phone: "+91 54321 09876", rating: 4.7, category: "Housekeeping", address: "B-48, Sector 63, Noida", status: "Active" },
+  { id: "VND-006", name: "Harman Audio Distributors", contact: "Anil Sharma", email: "partners@harmanaudio.in", phone: "+91 43210 98765", rating: 4.7, category: "Event Materials", address: "Connaught Place, Block-E, New Delhi", status: "Active" },
+  { id: "VND-007", name: "Lenovo Enterprise Partner", contact: "Ravi Teja", email: "gov.sales@lenovopartner.com", phone: "+91 32109 87654", rating: 4.8, category: "Shared Assets", address: "Nehru Place, Tech Tower, New Delhi", status: "Active" },
+  { id: "VND-008", name: "Canon Pro Retailer", contact: "Kiara Sen", email: "prosupport@canonretailer.com", phone: "+91 21098 76543", rating: 4.7, category: "Shared Assets", address: "Connaught Circle, New Delhi", status: "Active" },
+  { id: "VND-009", name: "Apex Stationery Hub", contact: "Amit Saxena", email: "orders@apexstationery.com", phone: "+91 99998 88881", rating: 4.3, category: "Stationery", address: "Chandni Chowk, Delhi", status: "Active" },
+  { id: "VND-010", name: "National Office Supplies", contact: "Sunil Grover", email: "info@nationaloffice.com", phone: "+91 98887 77772", rating: 4.4, category: "Stationery", address: "Vikas Marg, Laxmi Nagar, Delhi", status: "Active" },
+  { id: "VND-011", name: "ProSports World", contact: "Arjun Dev", email: "info@prosportsworld.com", phone: "+91 97776 66663", rating: 4.5, category: "Sports", address: "Saket, Saket District Centre, New Delhi", status: "Active" },
+  { id: "VND-012", name: "Elite Sports Goods", contact: "Rohan Khanna", email: "sales@elitesports.com", phone: "+91 96665 55554", rating: 4.2, category: "Sports", address: "Karol Bagh, Delhi", status: "Active" },
+  { id: "VND-013", name: "Milkyway Dairy Agency", contact: "Gopal Yadav", email: "orders@milkywaydairy.com", phone: "+91 95554 44445", rating: 4.4, category: "Canteen", address: "Najafgarh Road, New Delhi", status: "Active" },
+  { id: "VND-014", name: "Golden Crust Bakery", contact: "Manish Malhotra", email: "contact@goldencrust.com", phone: "+91 94443 33336", rating: 4.3, category: "Canteen", address: "Janakpuri, New Delhi", status: "Active" },
+  { id: "VND-015", name: "Hygiene First Corp", contact: "Pooja Hegde", email: "sales@hygienefirst.com", phone: "+91 93332 22227", rating: 4.6, category: "Housekeeping", address: "Gurugram, Phase-V, Haryana", status: "Active" },
+  { id: "VND-016", name: "Sound & Light Solutions", contact: "Rishabh Pant", email: "hire@soundlightsolutions.com", phone: "+91 92221 11118", rating: 4.4, category: "Event Materials", address: "Dwarka, Sector 10, New Delhi", status: "Active" },
+  { id: "VND-017", name: "Systematix Tech Distributors", contact: "Karan Johar", email: "b2b@systematixtech.com", phone: "+91 91110 00009", rating: 4.6, category: "Shared Assets", address: "Noida Sector 2, Uttar Pradesh", status: "Active" },
+  { id: "VND-018", name: "Pixel Perfect Camera Shop", contact: "Siddharth Malhotra", email: "rentals@pixelperfect.com", phone: "+91 90009 99990", rating: 4.3, category: "Shared Assets", address: "South Ext Part-I, New Delhi", status: "Active" }
+];
+
+const DEFAULT_PRICING = [
+  // Whiteboard Markers (Black) (ST-MARK-001)
+  { vendorId: "VND-001", itemId: "ST-MARK-001", price: 180, deliveryDays: 2, status: "In Stock" },
+  { vendorId: "VND-009", itemId: "ST-MARK-001", price: 190, deliveryDays: 3, status: "In Stock" },
+  { vendorId: "VND-010", itemId: "ST-MARK-001", price: 175, deliveryDays: 1, status: "In Stock" },
+  { vendorId: "VND-005", itemId: "ST-MARK-001", price: 205, deliveryDays: 2, status: "In Stock" },
+
+  // A4 Printing Paper (80gsm) (ST-PAP-002)
+  { vendorId: "VND-001", itemId: "ST-PAP-002", price: 240, deliveryDays: 1, status: "In Stock" },
+  { vendorId: "VND-009", itemId: "ST-PAP-002", price: 235, deliveryDays: 2, status: "In Stock" },
+  { vendorId: "VND-010", itemId: "ST-PAP-002", price: 225, deliveryDays: 2, status: "In Stock" },
+  { vendorId: "VND-005", itemId: "ST-PAP-002", price: 250, deliveryDays: 3, status: "Out of Stock" },
+
+  // Spalding Basketball (Size 7) (SP-BASK-001)
+  { vendorId: "VND-002", itemId: "SP-BASK-001", price: 1200, deliveryDays: 3, status: "In Stock" },
+  { vendorId: "VND-011", itemId: "SP-BASK-001", price: 1150, deliveryDays: 2, status: "In Stock" },
+  { vendorId: "VND-012", itemId: "SP-BASK-001", price: 1250, deliveryDays: 4, status: "In Stock" },
+
+  // Table Tennis Rackets (SP-TT-002)
+  { vendorId: "VND-002", itemId: "SP-TT-002", price: 450, deliveryDays: 2, status: "In Stock" },
+  { vendorId: "VND-011", itemId: "SP-TT-002", price: 480, deliveryDays: 1, status: "In Stock" },
+  { vendorId: "VND-012", itemId: "SP-TT-002", price: 420, deliveryDays: 3, status: "In Stock" },
+
+  // Amul Fresh Milk (1L) (CN-MILK-001)
+  { vendorId: "VND-003", itemId: "CN-MILK-001", price: 62, deliveryDays: 1, status: "In Stock" },
+  { vendorId: "VND-013", itemId: "CN-MILK-001", price: 64, deliveryDays: 1, status: "In Stock" },
+  { vendorId: "VND-004", itemId: "CN-MILK-001", price: 66, deliveryDays: 1, status: "In Stock" },
+
+  // Sandwich Bread (Whole Wheat) (CN-BREAD-002)
+  { vendorId: "VND-004", itemId: "CN-BREAD-002", price: 40, deliveryDays: 1, status: "In Stock" },
+  { vendorId: "VND-014", itemId: "CN-BREAD-002", price: 38, deliveryDays: 1, status: "In Stock" },
+  { vendorId: "VND-003", itemId: "CN-BREAD-002", price: 42, deliveryDays: 2, status: "In Stock" },
+
+  // Liquid Handwash Soap (5L) (HK-SOAP-001)
+  { vendorId: "VND-005", itemId: "HK-SOAP-001", price: 350, deliveryDays: 2, status: "In Stock" },
+  { vendorId: "VND-015", itemId: "HK-SOAP-001", price: 330, deliveryDays: 3, status: "In Stock" },
+  { vendorId: "VND-010", itemId: "HK-SOAP-001", price: 370, deliveryDays: 1, status: "In Stock" },
+
+  // Heavy Duty Trash Bags (Large) (HK-BAG-002)
+  { vendorId: "VND-005", itemId: "HK-BAG-002", price: 180, deliveryDays: 1, status: "In Stock" },
+  { vendorId: "VND-015", itemId: "HK-BAG-002", price: 170, deliveryDays: 2, status: "In Stock" },
+  { vendorId: "VND-009", itemId: "HK-BAG-002", price: 190, deliveryDays: 2, status: "In Stock" },
+
+  // JBL Portable Sound System (EV-SPK-001)
+  { vendorId: "VND-006", itemId: "EV-SPK-001", price: 15000, deliveryDays: 4, status: "In Stock" },
+  { vendorId: "VND-016", itemId: "EV-SPK-001", price: 14500, deliveryDays: 5, status: "In Stock" },
+  { vendorId: "VND-007", itemId: "EV-SPK-001", price: 16000, deliveryDays: 3, status: "Out of Stock" },
+
+  // Wireless Collar Mics (Dual Channels) (EV-MIC-002)
+  { vendorId: "VND-006", itemId: "EV-MIC-002", price: 3800, deliveryDays: 3, status: "In Stock" },
+  { vendorId: "VND-016", itemId: "EV-MIC-002", price: 3600, deliveryDays: 4, status: "In Stock" },
+  { vendorId: "VND-007", itemId: "EV-MIC-002", price: 4000, deliveryDays: 2, status: "In Stock" },
+
+  // Lenovo ThinkPad L14 (Intel i5) (SA-LAP-001)
+  { vendorId: "VND-007", itemId: "SA-LAP-001", price: 54000, deliveryDays: 5, status: "In Stock" },
+  { vendorId: "VND-017", itemId: "SA-LAP-001", price: 53000, deliveryDays: 7, status: "In Stock" },
+  { vendorId: "VND-006", itemId: "SA-LAP-001", price: 56000, deliveryDays: 4, status: "In Stock" },
+
+  // Canon DSLR EOS 1500D (SA-CAM-002)
+  { vendorId: "VND-008", itemId: "SA-CAM-002", price: 32000, deliveryDays: 3, status: "In Stock" },
+  { vendorId: "VND-018", itemId: "SA-CAM-002", price: 31000, deliveryDays: 5, status: "In Stock" },
+  { vendorId: "VND-017", itemId: "SA-CAM-002", price: 32500, deliveryDays: 4, status: "In Stock" }
+];
+
 // Database utility class
 export class InventoryDB {
   static init() {
@@ -323,6 +410,12 @@ export class InventoryDB {
     }
     if (!localStorage.getItem(DB_LOCATIONS_KEY)) {
       localStorage.setItem(DB_LOCATIONS_KEY, JSON.stringify(DEFAULT_LOCATIONS));
+    }
+    if (!localStorage.getItem(DB_VENDORS_KEY)) {
+      localStorage.setItem(DB_VENDORS_KEY, JSON.stringify(DEFAULT_VENDORS));
+    }
+    if (!localStorage.getItem(DB_VENDOR_PRICING_KEY)) {
+      localStorage.setItem(DB_VENDOR_PRICING_KEY, JSON.stringify(DEFAULT_PRICING));
     }
   }
 
@@ -506,6 +599,94 @@ export class InventoryDB {
     localStorage.setItem(DB_LOGS_KEY, JSON.stringify(newLogs));
   }
 
+  // --- VENDORS API ---
+  static getVendors() {
+    this.init();
+    return JSON.parse(localStorage.getItem(DB_VENDORS_KEY)) || [];
+  }
+
+  static saveVendors(vendors) {
+    localStorage.setItem(DB_VENDORS_KEY, JSON.stringify(vendors));
+  }
+
+  static addVendor(vendor, user, role) {
+    const vendors = this.getVendors();
+    vendors.unshift(vendor);
+    this.saveVendors(vendors);
+    this.addLog(user, role, `Registered new vendor: ${vendor.name} (${vendor.id})`);
+  }
+
+  static updateVendor(updatedVendor, user, role) {
+    const vendors = this.getVendors();
+    const index = vendors.findIndex(v => v.id === updatedVendor.id);
+    if (index !== -1) {
+      vendors[index] = updatedVendor;
+      this.saveVendors(vendors);
+      this.addLog(user, role, `Updated vendor details for: ${updatedVendor.name} (${updatedVendor.id})`);
+    }
+  }
+
+  static deleteVendor(vendorId, user, role) {
+    const vendors = this.getVendors();
+    const vendor = vendors.find(v => v.id === vendorId);
+    if (vendor) {
+      const updated = vendors.filter(v => v.id !== vendorId);
+      this.saveVendors(updated);
+      
+      // Also delete price offers from this vendor
+      const pricing = this.getVendorPricing();
+      const updatedPricing = pricing.filter(p => p.vendorId !== vendorId);
+      this.saveVendorPricing(updatedPricing);
+      
+      this.addLog(user, role, `De-registered vendor: ${vendor.name} (${vendorId}) and removed all their price offers.`);
+    }
+  }
+
+  // --- VENDOR PRICING API ---
+  static getVendorPricing() {
+    this.init();
+    return JSON.parse(localStorage.getItem(DB_VENDOR_PRICING_KEY)) || [];
+  }
+
+  static saveVendorPricing(pricing) {
+    localStorage.setItem(DB_VENDOR_PRICING_KEY, JSON.stringify(pricing));
+  }
+
+  static addOrUpdatePriceOffer(offer, user, role) {
+    const pricing = this.getVendorPricing();
+    const index = pricing.findIndex(p => p.vendorId === offer.vendorId && p.itemId === offer.itemId);
+    const vendors = this.getVendors();
+    const vendor = vendors.find(v => v.id === offer.vendorId);
+    const vendorName = vendor ? vendor.name : offer.vendorId;
+    
+    if (index !== -1) {
+      const oldPrice = pricing[index].price;
+      pricing[index] = offer;
+      this.saveVendorPricing(pricing);
+      this.addLog(user, role, `Updated pricing for ${offer.itemId} from ${vendorName}: price changed from ₹${oldPrice} to ₹${offer.price}`);
+    } else {
+      pricing.push(offer);
+      this.saveVendorPricing(pricing);
+      this.addLog(user, role, `Added new pricing offer for ${offer.itemId} from ${vendorName}: ₹${offer.price}`);
+    }
+  }
+
+  static deletePriceOffer(vendorId, itemId, user, role) {
+    const pricing = this.getVendorPricing();
+    const index = pricing.findIndex(p => p.vendorId === vendorId && p.itemId === itemId);
+    if (index !== -1) {
+      const vendors = this.getVendors();
+      const vendor = vendors.find(v => v.id === vendorId);
+      const vendorName = vendor ? vendor.name : vendorId;
+      
+      pricing.splice(index, 1);
+      this.saveVendorPricing(pricing);
+      this.addLog(user, role, `Removed pricing offer for ${itemId} from ${vendorName}`);
+      return true;
+    }
+    return false;
+  }
+
   // --- BACKUP & RESTORE ---
   static exportBackup() {
     const backupData = {
@@ -513,6 +694,8 @@ export class InventoryDB {
       requests: this.getRequests(),
       logs: this.getLogs(),
       locations: this.getLocations(),
+      vendors: this.getVendors(),
+      vendorPricing: this.getVendorPricing(),
       exportedAt: new Date().toISOString()
     };
     return JSON.stringify(backupData, null, 2);
@@ -526,6 +709,8 @@ export class InventoryDB {
         localStorage.setItem(DB_REQUESTS_KEY, JSON.stringify(data.requests));
         localStorage.setItem(DB_LOGS_KEY, JSON.stringify(data.logs));
         localStorage.setItem(DB_LOCATIONS_KEY, JSON.stringify(data.locations));
+        if (data.vendors) localStorage.setItem(DB_VENDORS_KEY, JSON.stringify(data.vendors));
+        if (data.vendorPricing) localStorage.setItem(DB_VENDOR_PRICING_KEY, JSON.stringify(data.vendorPricing));
         this.addLog(user, role, `Restored database from external backup file generated at ${data.exportedAt || 'unknown'}.`);
         return true;
       }
@@ -541,6 +726,8 @@ export class InventoryDB {
     localStorage.removeItem(DB_REQUESTS_KEY);
     localStorage.removeItem(DB_LOGS_KEY);
     localStorage.removeItem(DB_LOCATIONS_KEY);
+    localStorage.removeItem(DB_VENDORS_KEY);
+    localStorage.removeItem(DB_VENDOR_PRICING_KEY);
     this.init();
     this.addLog(user, role, "Database restored to standard factory settings.");
   }
